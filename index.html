@@ -553,6 +553,23 @@ th{background:color-mix(in srgb,var(--bg) 35%,transparent)}
 }
 @media(min-width:721px) and (max-width:980px){.side .tabs{margin:16px 18px 0;max-width:calc(100% - 36px)}}
 @media(max-width:720px){.card{padding:20px}.hero-copy{padding:22px}.hero-ring{padding:22px}.kpi .n{font-size:2rem}.ring .mid b{font-size:3.1rem}}
+
+/* ---------- celebration ---------- */
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:95;display:none}
+body.party #confetti{display:block}
+.cheer{position:relative;display:flex;align-items:center;gap:22px;padding:26px 34px;margin-bottom:18px;overflow:hidden;animation:rise .7s both}
+.cheer[hidden]{display:none}
+.cheer-ico{font-size:3rem;line-height:1;animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px) rotate(-8deg)}}
+.cheer h2{font-size:clamp(1.15rem,2.6vw,1.9rem);font-weight:700;letter-spacing:-.03em;line-height:1.2;background:linear-gradient(100deg,var(--ink),var(--accent),var(--accent-2),var(--accent-3),var(--ink));background-size:260% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:shine 6s linear infinite}
+.cheer h2 i{font-style:normal;opacity:.55;margin:0 .15em}
+@keyframes shine{to{background-position:-260% 0}}
+.cheer p{margin-top:6px;font-size:1.05rem;color:var(--ink)}
+.cheer small{display:block;margin-top:6px;color:var(--faint);font-size:.78rem;letter-spacing:.04em}
+.cheer-x{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--glass);color:var(--mute);display:grid;place-items:center;cursor:pointer}
+.cheer-x:hover{color:var(--ink);background:var(--glass-2)}
+.cheer-x .ico{width:16px;height:16px}
+@media(max-width:720px){.cheer{padding:22px 20px;gap:14px;flex-direction:column;align-items:flex-start}.cheer-ico{font-size:2.4rem}}
 </style>
 </head>
 <body>
@@ -581,6 +598,11 @@ th{background:color-mix(in srgb,var(--bg) 35%,transparent)}
 </aside>
 
 <main class="wrap">
+  <section class="glass cheer" id="cheer" role="status" aria-live="polite" hidden>
+    <button class="cheer-x" id="cheerX" aria-label="Dismiss message"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="cheer-ico" aria-hidden="true">🎉</div>
+    <div class="cheer-txt"><h2>SIOM <i>•</i> MBA 25-27 <i>•</i> Placed Successfully</h2><p>Cheers to all who made it happen.</p><small id="cheerSub"></small></div>
+  </section>
   <section class="hero">
     <div class="glass hero-copy">
       <div>
@@ -753,6 +775,7 @@ th{background:color-mix(in srgb,var(--bg) 35%,transparent)}
     <div class="more" id="more"></div>
   </section>
 </main>
+<canvas id="confetti" aria-hidden="true"></canvas>
 
 <footer>SIOM 25–27 PLACEMENT REPORT · SYNCED FROM GOOGLE SHEETS</footer>
 
@@ -1260,6 +1283,70 @@ $('ldWrap').onclick = e => { const b = e.target.closest('[data-gk]'); if (b) goS
 $('rrWrap').onclick = e => { const b = e.target.closest('button[data-b]'); if (b) goStudents({batch: b.dataset.b, status: 'placed'}); };
 $('paWrap').onclick = e => { const t = e.target.closest('[data-co]'); if (t){ selectCompany(t.dataset.co); $('bubbleWrap').scrollIntoView({behavior: 'smooth', block: 'center'}); } };
 
+
+/* ====================================================================
+   CELEBRATION — when every eligible student is placed
+==================================================================== */
+const Party = (() => {
+  const cv = $('confetti'), cx = cv.getContext('2d');
+  const COLORS = ['#ff5f7e', '#ffb340', '#ffe45c', '#34d17a', '#4fd1ff', '#7b8cff', '#c38bff', '#ffffff'];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let ps = [], raf = 0, on = false, W = 0, H = 0, dpr = 1, last = 0;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  function size(){ dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  function piece(y){
+    return {x: rnd(0, W), y: y === undefined ? rnd(-H, 0) : y, w: rnd(6, 12), h: rnd(8, 16), vx: rnd(-.6, .6), vy: rnd(1.4, 3.6), r: rnd(0, 6.28), vr: rnd(-.12, .12),
+      s: rnd(0, 6.28), sw: rnd(.01, .035), amp: rnd(.4, 1.6), c: COLORS[Math.random() * COLORS.length | 0], round: Math.random() < .28, cannon: false};
+  }
+  function cannon(side){
+    for (let i = 0; i < 70; i++){
+      const a = (side ? -Math.PI + rnd(.35, 1.1) : -rnd(.35, 1.1)) , sp = rnd(9, 20);
+      const p = piece(H + 10); p.x = side ? W + 6 : -6; p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.cannon = true; ps.push(p);
+    }
+  }
+  function frame(t){
+    raf = requestAnimationFrame(frame);
+    if (t - last < 16) return; last = t;
+    cx.clearRect(0, 0, W, H);
+    for (let i = ps.length - 1; i >= 0; i--){
+      const p = ps[i];
+      if (p.cannon){ p.vx *= .985; p.vy += .22; if (p.vy > 1.5 && Math.abs(p.vx) < 1.2){ p.cannon = false; p.vy = rnd(1.4, 3.2); } }
+      p.s += p.sw; p.x += p.vx + Math.sin(p.s) * p.amp; p.y += p.vy; p.r += p.vr;
+      if (p.y > H + 20 || p.x < -60 || p.x > W + 60){ if (p.cannon || ps.length > target()) { ps.splice(i, 1); continue; } Object.assign(p, piece(-20)); }
+      cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.scale(1, Math.cos(p.s * 2.2) * .6 + .4);
+      cx.fillStyle = p.c; cx.globalAlpha = .92;
+      if (p.round){ cx.beginPath(); cx.arc(0, 0, p.w / 2, 0, 6.28); cx.fill(); } else cx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      cx.restore();
+    }
+    while (ps.length < target()) ps.push(piece(-20));
+  }
+  const target = () => calm ? 28 : Math.max(60, Math.min(190, Math.round(W / 8)));
+  function start(){
+    if (on) return; on = true; document.body.classList.add('party'); size();
+    ps = Array.from({length: target()}, () => piece());
+    if (!calm){ cannon(0); cannon(1); setTimeout(() => on && (cannon(0), cannon(1)), 900); }
+    raf = requestAnimationFrame(frame);
+  }
+  function stop(){ if (!on) return; on = false; cancelAnimationFrame(raf); raf = 0; ps = []; cx.clearRect(0, 0, W, H); document.body.classList.remove('party'); }
+  addEventListener('resize', () => { if (on) size(); });
+  document.addEventListener('visibilitychange', () => { if (!on) return; if (document.hidden){ cancelAnimationFrame(raf); raf = 0; } else if (!raf) raf = requestAnimationFrame(frame); });
+  return {start, stop, get on(){ return on; }};
+})();
+let cheerShown = false;
+function celebrate(){
+  const N = cnt(students, 'na'), E = total - N, P = cnt(students, 'placed');
+  const forced = new URLSearchParams(location.search).has('celebrate');
+  const done = forced || (E > 0 && P === E);
+  const box = $('cheer');
+  if (done){
+    let dismissed = false; try { dismissed = sessionStorage.getItem('siom-cheer-x') === '1'; } catch (e) {}
+    box.hidden = dismissed;
+    $('cheerSub').textContent = `${P} of ${E} eligible students placed${N ? ' · ' + N + ' not applicable' : ''}`;
+    Party.start();
+  } else { box.hidden = true; Party.stop(); }
+}
+$('cheerX').onclick = () => { $('cheer').hidden = true; try { sessionStorage.setItem('siom-cheer-x', '1'); } catch (e) {} };
+
 /* ====================================================================
    COHORT MAP
 ==================================================================== */
@@ -1641,7 +1728,7 @@ $('themeBtn').onclick = () => {
 ==================================================================== */
 function renderAll(){
   derive(); renderHero(); renderDonut(); renderInsights(); renderViz(); renderDetail(); renderBatches();
-  buildGroups(); renderCohort(); renderCompanies(); renderCompare(); renderGroups(); renderInfo(); syncFilterUI(); renderTable();
+  buildGroups(); renderCohort(); renderCompanies(); renderCompare(); renderGroups(); renderInfo(); celebrate(); syncFilterUI(); renderTable();
 }
 
 /* ====================================================================
